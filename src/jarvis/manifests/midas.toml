@@ -1,0 +1,12 @@
+name = "midas"
+kind = "pantheon"
+description = "Investment book"
+path = "~/playground/midas"
+port = 8741
+launch = ".venv/bin/midas serve --port {port} --no-open"
+status_text = ".venv/bin/midas status"
+llm = true
+
+[mcp.overview]
+command = ".venv/bin/midas status"
+description = "What Midas has stored: tracked instruments and how fresh their prices are. Amounts are masked unless Jarvis is configured otherwise."

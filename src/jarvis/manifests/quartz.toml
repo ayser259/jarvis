@@ -1,0 +1,4 @@
+name = "quartz"
+kind = "stone"
+description = "Countdown widgets"
+bundle_id = "aysersHobbies.quartz"

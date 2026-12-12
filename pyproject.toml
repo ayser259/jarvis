@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jarvis"
+version = "0.1.0"
+description = "Ayser's local assistant: LLM gateway, key store, dashboard, launcher, Obsidian and MCP."
+requires-python = ">=3.11"
+# The base package is the shared client library and has no dependencies, so any
+# pantheon can `pip install -e ~/playground/jarvis` without pulling in the server.
+dependencies = []
+
+[project.optional-dependencies]
+server = [
+  "starlette>=0.40",
+  "uvicorn>=0.30",
+  "httpx>=0.27",
+  "mcp>=2.0",
+]
+dev = ["pytest>=8.2", "pytest-asyncio>=0.23"]
+
+[project.scripts]
+jarvis = "jarvis.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+jarvis = ["manifests/*.toml", "static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

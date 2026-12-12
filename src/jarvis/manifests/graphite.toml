@@ -1,0 +1,5 @@
+name = "graphite"
+kind = "stone"
+description = "Book reader with notes"
+bundle_id = "app.graphite.reader"
+activity_dir = "~/Library/Mobile Documents/iCloud~app~graphite~reader"

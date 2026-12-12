@@ -1,0 +1,4 @@
+name = "slate"
+kind = "stone"
+description = "Voice recorder and summaries"
+bundle_id = "aysersHobbies.slate-macOS"

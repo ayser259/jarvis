@@ -1,0 +1,8 @@
+name = "khnum"
+kind = "pantheon"
+description = "File and icon converter"
+path = "~/playground/Khnum"
+# Heimdall also defaults to 8765, so Jarvis runs Khnum's UI on 8766.
+port = 8766
+launch = "khnum ui --port {port} --no-open"
+llm = false

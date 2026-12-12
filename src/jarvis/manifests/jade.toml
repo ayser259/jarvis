@@ -1,0 +1,4 @@
+name = "jade"
+kind = "stone"
+description = "Inbox zero for Gmail"
+bundle_id = "aysersHobbies.ProjectJadeMac"

@@ -1,0 +1,16 @@
+# Bundled manifest. A jarvis.toml in the heimdall repo, if one is added later, wins over this.
+name = "heimdall"
+kind = "pantheon"
+description = "Green card tracker"
+path = "~/playground/heimdall"
+cwd = "worker"          # commands run here, so Heimdall finds worker/.env
+port = 8765
+launch = ".venv/bin/python -m heimdall dashboard --port {port} --no-open"
+# Until Heimdall has `status --json`, Jarvis shows `show` (receipts already masked).
+status_text = ".venv/bin/python -m heimdall show"
+llm = true
+obsidian_note = "command-center/command-center/Initiatives/Immigration.md"
+
+[mcp.overview]
+command = ".venv/bin/python -m heimdall show"
+description = "Heimdall's view of the green card process: cases, statuses, deadlines. Receipt numbers are masked."

@@ -1,0 +1,5 @@
+name = "mica"
+kind = "stone"
+description = "Personal finance and splits"
+bundle_id = "aysersHobbies.mica"
+activity_dir = "~/Library/Mobile Documents/iCloud~aysersHobbies~mica/Documents"
