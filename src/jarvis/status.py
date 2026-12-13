@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from . import config, registry, runner
+from . import activity, config, registry, runner
 from .registry import Entry
 
 CACHE_SECONDS = 60
@@ -87,14 +87,21 @@ def pantheon(e: Entry) -> dict:
 
 def stone(e: Entry) -> dict:
     out: dict = {"name": e.name, "kind": e.kind, "description": e.description, "bundle_id": e.bundle_id}
-    path = runner.app_path(e.bundle_id) if e.bundle_id else None
+    path = runner.app_path(e.bundle_id) if e.bundle_id and e.mac_app else None
     out["installed"] = bool(path)
     out["app_path"] = path
-    if not path and e.bundle_id:
+    if not e.mac_app:
+        out["note"] = "iPhone and iPad only; activity arrives through the JarvisKit feed."
+    elif not path and e.bundle_id:
         dbg = runner.debug_build(e.bundle_id)
         out["note"] = ("Only an Xcode Debug build exists; archive it to /Applications so Jarvis can rely on it."
                        if dbg else "Not installed on this Mac.")
-    if e.activity_dir and e.activity_dir.exists():
+    feed = activity.summary(e.name)
+    if feed:
+        out.update(feed)
+        out["feed"] = True
+    elif e.activity_dir and e.activity_dir.exists():
+        # Before the app reports through JarvisKit, fall back to file times in its own iCloud folder.
         newest = _newest_file(e.activity_dir)
         if newest:
             out["last_activity"] = _iso(newest[1])

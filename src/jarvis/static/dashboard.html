@@ -38,6 +38,7 @@
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   tr:last-child td { border-bottom: none; }
   .attention { color: var(--warn); margin: 0; padding-left: 18px; }
+  .recent { margin: 0; padding-left: 0; list-style: none; font-size: 12.5px; display: flex; flex-direction: column; gap: 2px; }
   #toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; display: none; }
 </style>
 </head>
@@ -99,12 +100,24 @@ function pantheonCard(s) {
 }
 
 function stoneCard(s) {
-  const state = s.installed ? "ok" : "";
-  const act = s.last_activity ? `last activity ${when(s.last_activity)}` : "no activity feed yet";
+  const state = s.feed ? "ok" : s.installed ? "ok" : "";
+  const bits = [];
+  if (s.last_opened) bits.push(`opened ${when(s.last_opened)}`);
+  if (s.last_synced) bits.push(`synced ${when(s.last_synced)}`);
+  if (!s.last_opened && s.last_activity) bits.push(`last activity ${when(s.last_activity)}`);
+  if (!bits.length) bits.push("no activity feed yet");
+  const counts = Object.entries(s.counts || {}).map(([k, v]) => `<span class="pill">${esc(k)} ${v}</span>`).join(" ");
+  const devices = (s.devices || []).map(d => d.platform).filter(Boolean);
+  const recent = (s.recent || []).slice(0, 4).map(e => {
+    const extra = e.detail || Object.entries(e.counts || {}).map(([k, v]) => `${k} ${v}`).join(", ");
+    return `<li><span class="muted">${esc(when(e.time))} · ${esc(e.platform || "")}</span> ${esc(e.event)}${extra ? ` · ${esc(extra)}` : ""}</li>`;
+  }).join("");
   return `<div class="card">
     <div class="row"><span class="name"><span class="dot ${state}"></span>${esc(s.name)}</span>
-      <button data-launch="${esc(s.name)}" ${s.installed || s.note ? "" : "disabled"}>Open</button></div>
-    <div class="muted">${esc(s.description)} · ${esc(act)}</div>
+      ${s.installed ? `<button data-launch="${esc(s.name)}">Open</button>` : ""}</div>
+    <div class="muted">${esc(s.description)} · ${esc(bits.join(" · "))}${devices.length ? ` · ${esc([...new Set(devices)].join(", "))}` : ""}</div>
+    ${counts ? `<div>${counts}</div>` : ""}
+    ${recent ? `<ul class="recent">${recent}</ul>` : ""}
     ${s.note ? `<div class="pill">${esc(s.note)}</div>` : ""}
   </div>`;
 }

@@ -31,6 +31,7 @@ class Entry:
     llm: bool = False
     obsidian_note: str | None = None
     bundle_id: str | None = None
+    mac_app: bool = True             # False for iPhone/iPad-only stone apps
     activity_dir: Path | None = None
     mcp: dict = field(default_factory=dict)
     source: str = "bundled"

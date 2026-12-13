@@ -14,7 +14,7 @@ import json
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import config, obsidian, registry, runner, status, usage
+from . import activity, config, obsidian, registry, runner, status, usage
 from .mask import mask
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
@@ -26,7 +26,7 @@ def _safe(text: str) -> str:
 
 def _brief(s: dict) -> dict:
     keep = ("name", "kind", "description", "running", "installed", "ok", "last_run", "last_activity",
-            "needs_attention", "note")
+            "last_opened", "last_synced", "counts", "needs_attention", "note")
     out = {k: s[k] for k in keep if k in s}
     if s.get("summary"):
         out["summary"] = s["summary"][:1500]
@@ -56,6 +56,13 @@ def build() -> MCPServer:
         """LLM calls made through Jarvis in the last `days` days, per pantheon and model."""
         return json.dumps(usage.summary(max(1, min(days, 90))), indent=1)
 
+    def stone_activity(app: str = "", days: int = 7, limit: int = 50) -> str:
+        """Recent actions in Ayser's stone apps (Quartz, Slate, Mica, Jade, Graphite) across iPhone, iPad
+        and Mac, newest first. Leave `app` empty for all apps."""
+        evs = activity.events(app.lower() or None, max(1, min(days, 60)), max(1, min(limit, 200)))
+        keep = ("local_time", "app", "platform", "event", "detail", "counts")
+        return _safe(json.dumps([{k: e[k] for k in keep if e.get(k) is not None} for e in evs], indent=1))
+
     def obsidian_search(query: str, limit: int = 10, folder: str = "") -> str:
         """Search Ayser's Obsidian vault (Markdown notes). Optional folder narrows it, e.g. "command-center"."""
         hits = obsidian.search(query, max(1, min(limit, 50)), folder)
@@ -69,7 +76,7 @@ def build() -> MCPServer:
         """List notes and folders in a vault folder ("" for the top level)."""
         return "\n".join(obsidian.listdir(folder))
 
-    for fn in (jarvis_status, pantheon_status, llm_usage, obsidian_search, obsidian_read, obsidian_list):
+    for fn in (jarvis_status, pantheon_status, llm_usage, stone_activity, obsidian_search, obsidian_read, obsidian_list):
         server.add_tool(fn, annotations=READ_ONLY)
 
     for entry in registry.load().values():

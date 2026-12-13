@@ -12,6 +12,8 @@ def launch(e: Entry, open_browser: bool = True) -> dict:
     if e.kind == "stone":
         if not e.bundle_id:
             return {"ok": False, "message": f"{e.name} has no bundle id"}
+        if not e.mac_app:
+            return {"ok": False, "message": f"{e.name} is an iPhone/iPad app; there's nothing to open on the Mac"}
         path = runner.app_path(e.bundle_id) or runner.debug_build(e.bundle_id)
         if not path:
             return {"ok": False, "message": f"{e.name} isn't installed on this Mac"}

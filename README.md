@@ -110,9 +110,29 @@ description = "..."
 
 Khnum's UI runs on 8766 under Jarvis, since Heimdall's dashboard also defaults to 8765.
 
+## Stone-app activity (JarvisKit)
+
+`JarvisKit/` is a one-file Swift logger the stone apps vendor (Quartz, Slate, Mica, Jade, Graphite). Each app writes small JSON lines to the shared iCloud container `iCloud.aysersHobbies.jarvis`, one file per device per month, so actions on the iPhone, iPad and Mac all reach Jarvis with no Swift on the Mac side:
+
+```swift
+JarvisActivity.configure(app: "quartz")                  // at launch; also records each time the app comes forward
+JarvisActivity.log("event.created", detail: "Lisbon")    // short titles only, never amounts or bodies
+JarvisActivity.synced()
+JarvisActivity.setCounts(["upcoming": 3])
+```
+
+Each app needs `iCloud.aysersHobbies.jarvis` in its iCloud container and ubiquity container entitlements (CloudDocuments). Jarvis reads `~/Library/Mobile Documents/iCloud~aysersHobbies~jarvis/Documents`:
+
+```bash
+jarvis activity            # everything, newest first
+jarvis activity slate --days 30
+```
+
+The dashboard's stone cards show last opened and synced, devices, counts and recent actions; the MCP server has a `stone_activity` tool. To update an app's copy, re-copy `JarvisKit/Sources/JarvisKit/JarvisActivity.swift` (`swift test` in `JarvisKit/` builds it in Swift 6 with MainActor default isolation, the strictest setting the apps use).
+
 ## MCP server (Claude, Cursor)
 
-Read-only. Tools: `jarvis_status`, `pantheon_status`, `llm_usage`, `obsidian_search`, `obsidian_read`, `obsidian_list`, plus one per `[mcp.*]` manifest entry (`heimdall_overview`, `midas_overview`). Receipt, A-, account and card numbers, SSNs and emails are always masked; money amounts are masked unless `[mcp] show_amounts = true`.
+Read-only. Tools: `jarvis_status`, `pantheon_status`, `llm_usage`, `stone_activity`, `obsidian_search`, `obsidian_read`, `obsidian_list`, plus one per `[mcp.*]` manifest entry (`heimdall_overview`, `midas_overview`). Receipt, A-, account and card numbers, SSNs and emails are always masked; money amounts are masked unless `[mcp] show_amounts = true`.
 
 ```bash
 claude mcp add jarvis --scope user -- ~/.local/bin/jarvis mcp

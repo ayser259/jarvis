@@ -29,6 +29,7 @@ Jarvis: your local assistant.
   jarvis status [--json] [--fresh]  pantheons and stone apps
   jarvis launch midas               start a pantheon or open an app
   jarvis usage [--days 7]           LLM calls per pantheon
+  jarvis activity [app] [--days 7]  what happened in the stone apps, on every device
   jarvis ask "question" [--model smart]   one-off LLM call through Jarvis
 
   jarvis notes search "query"       search the Obsidian vault
@@ -120,6 +121,8 @@ def _status(args) -> int:
                 print(f"    ! {a}")
         else:
             act = f"last activity {s['last_activity']}" if s.get("last_activity") else ""
+            if s.get("counts"):
+                act += "  " + ", ".join(f"{k} {v}" for k, v in s["counts"].items())
             inst = "installed" if s.get("installed") else "not installed"
             print(f"◆ {s['name']:10} {inst:13} {act}")
             if s.get("note"):
@@ -156,6 +159,7 @@ def main(argv: list[str] | None = None) -> int:
     t = sub.add_parser("token"); t.add_argument("action", choices=["issue", "list", "revoke"]); t.add_argument("name", nargs="?")
     st = sub.add_parser("status"); st.add_argument("--json", action="store_true"); st.add_argument("--fresh", action="store_true")
     la = sub.add_parser("launch"); la.add_argument("name"); la.add_argument("--no-open", action="store_true")
+    ac = sub.add_parser("activity"); ac.add_argument("app", nargs="?"); ac.add_argument("--days", type=int, default=7)
     u = sub.add_parser("usage"); u.add_argument("--days", type=int, default=7)
     a = sub.add_parser("ask"); a.add_argument("prompt"); a.add_argument("--model", default="fast")
     n = sub.add_parser("notes"); n.add_argument("action", choices=["search", "read", "write", "ls"]); n.add_argument("target", nargs="?", default="")
@@ -197,6 +201,14 @@ def main(argv: list[str] | None = None) -> int:
             r = launcher.launch(registry.get(args.name), open_browser=not args.no_open)
             print(r["message"])
             return 0 if r["ok"] else 1
+        elif args.cmd == "activity":
+            from . import activity
+            evs = activity.events(args.app, args.days)
+            if not evs:
+                print(f"No activity yet in {activity.root()}")
+            for e in evs:
+                extra = e.get("detail") or ", ".join(f"{k} {v}" for k, v in (e.get("counts") or {}).items())
+                print(f"{e['local_time']}  {e['app']:9} {e.get('platform', ''):8} {e['event']:22} {extra}")
         elif args.cmd == "usage":
             from . import usage
             rows = usage.summary(args.days)
