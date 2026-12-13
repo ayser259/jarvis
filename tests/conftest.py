@@ -19,4 +19,5 @@ def jarvis_home(tmp_path, monkeypatch):
     monkeypatch.setenv("JARVIS_KEY_ANTHROPIC", "sk-ant-real")
     monkeypatch.setenv("JARVIS_KEY_OPENAI", "sk-openai-real")
     monkeypatch.delenv("JARVIS_URL", raising=False)
+    monkeypatch.setenv("JARVIS_NO_UI", "1")  # no dialogs, notifications or browser tabs in tests
     return {"home": home, "vault": vault, "tmp": tmp_path}

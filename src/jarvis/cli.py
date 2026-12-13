@@ -16,8 +16,11 @@ Jarvis: your local assistant.
   jarvis service install            start at login and restart on crash (launchd)
   jarvis service status|restart|uninstall
 
-  jarvis keys set anthropic         store a provider key in the Keychain (prompts, hidden)
-  jarvis keys list                  which providers have keys
+  jarvis keys set anthropic [--expires 2027-06-01]   store a key (hidden prompt), then check it
+  jarvis keys list                  keys, expiry dates and last health check
+  jarvis keys check [provider]      test keys now (free call; no tokens spent)
+  jarvis keys expires anthropic 2027-06-01|none
+  jarvis keys fix anthropic         open the key page and a Terminal ready to paste a new key
   jarvis keys delete openai
 
   jarvis token issue heimdall       a gateway token for one pantheon (shown once)
@@ -38,17 +41,45 @@ Jarvis: your local assistant.
 
 
 def _keys(args) -> int:
+    from . import keyhealth
     if args.action == "list":
-        for p in config.PROVIDERS:
-            print(f"{p:10} {'set' if keystore.has(p) else '-'}")
+        info = keyhealth.summary()
+        for p, k in info.items():
+            exp = f"expires {k['expires']} ({k['days_left']}d)" if k["expires"] else "no expiry set"
+            h = k["health"]
+            health = f"{'ok' if h.get('ok') else h.get('kind') or 'failing'} as of {h['checked']}" if h else "not checked"
+            print(f"{p:10} {'set' if k['has_key'] else '-':4} {exp:28} {health}")
         return 0
+    if args.action == "check":
+        providers = [args.provider] if args.provider else keyhealth.configured()
+        if not providers:
+            print("No keys yet. Run: jarvis keys set anthropic")
+            return 1
+        bad = 0
+        for p in providers:
+            h = keyhealth.check(p)
+            bad += not h.get("ok")
+            print(f"{p:10} {'OK' if h.get('ok') else 'PROBLEM'}  {h.get('message')}")
+        return 1 if bad else 0
     if not args.provider:
         print("Which provider? anthropic, openai or gemini", file=sys.stderr)
         return 2
     if args.action == "set":
-        secret = sys.stdin.readline() if not sys.stdin.isatty() else getpass.getpass(f"{args.provider} key: ")
+        secret = sys.stdin.readline() if not sys.stdin.isatty() else getpass.getpass(f"{args.provider} key (hidden): ")
         keystore.set(args.provider, secret)
-        print(f"Saved the {args.provider} key in the Keychain.")
+        keyhealth.key_saved(args.provider, args.expires)
+        print(f"Saved the {args.provider} key in the Keychain." +
+              (f" Jarvis will warn you from 14 days before {args.expires}." if args.expires else ""))
+        h = keyhealth.check(args.provider)
+        print(("Checked: it works." if h.get("ok") else f"But the check failed: {h.get('message')}"))
+    elif args.action == "expires":
+        when = None if args.date in (None, "none", "") else args.date
+        keyhealth.set_expiry(args.provider, when)
+        print(f"{args.provider}: " + (f"expires {when}" if when else "no expiry date"))
+    elif args.action == "fix":
+        kind = (keyhealth.load().get(args.provider, {}).get("health") or {}).get("kind") or "invalid"
+        r = keyhealth.open_fix(args.provider, kind)
+        print(f"Opened {r['page']} and a Terminal window to update the key.")
     elif args.action == "delete":
         print("Deleted." if keystore.delete(args.provider) else "There was no key.")
     return 0
@@ -119,7 +150,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("dashboard")
     sub.add_parser("help")
     s = sub.add_parser("service"); s.add_argument("action", choices=["install", "uninstall", "status", "restart"])
-    k = sub.add_parser("keys"); k.add_argument("action", choices=["set", "list", "delete"]); k.add_argument("provider", nargs="?", choices=config.PROVIDERS)
+    k = sub.add_parser("keys"); k.add_argument("action", choices=["set", "list", "check", "expires", "fix", "delete"])
+    k.add_argument("provider", nargs="?", choices=config.PROVIDERS); k.add_argument("date", nargs="?")
+    k.add_argument("--expires", metavar="YYYY-MM-DD")
     t = sub.add_parser("token"); t.add_argument("action", choices=["issue", "list", "revoke"]); t.add_argument("name", nargs="?")
     st = sub.add_parser("status"); st.add_argument("--json", action="store_true"); st.add_argument("--fresh", action="store_true")
     la = sub.add_parser("launch"); la.add_argument("name"); la.add_argument("--no-open", action="store_true")

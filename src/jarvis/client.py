@@ -108,7 +108,11 @@ class Jarvis:
         body = dict(body)
         body["model"] = config.resolve_model(cfg, self.pantheon, body.get("model"))
         provider = config.provider_for(body["model"])
-        key = keystore.get(provider)
+        from . import keyhealth
+        try:
+            key = keystore.get(provider)
+        except keystore.KeyMissing:
+            raise JarvisError(keyhealth.on_failure(provider, "missing"), 503) from None
         if api == "anthropic":
             if provider != "anthropic":
                 raise JarvisError(f"{body['model']} is not an Anthropic model; use chat() instead")
@@ -122,6 +126,9 @@ class Jarvis:
             return out
         except JarvisError as e:
             status = e.status or 0
+            kind = keyhealth.classify(status, str(e))
+            if kind:
+                raise JarvisError(keyhealth.on_failure(provider, kind), status) from None
             raise
         finally:
             u = out.get("usage") or {}

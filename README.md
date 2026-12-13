@@ -55,6 +55,19 @@ daily_tokens = 500000
 
 Usage: `jarvis usage`, or the dashboard.
 
+### Key health
+
+```bash
+jarvis keys set anthropic --expires 2027-06-01   # expiry is optional
+jarvis keys list                                 # expiry dates and last check
+jarvis keys check                                # test now (lists models: no tokens spent)
+jarvis keys fix anthropic                        # open the key page + a Terminal ready to paste
+```
+
+- The daemon checks every key once a day. A key within 14 days of its expiry date shows amber; a rejected, missing or expired key shows red, with a **Fix** button on the dashboard.
+- When a provider rejects a key (401/403) or refuses a call for billing reasons, the pantheon gets a plain error such as *"Jarvis: the Anthropic key was rejected (invalid, revoked or expired); run `jarvis keys set anthropic`."*
+- On any key problem Jarvis posts a macOS notification, appends a line to `Claude/Jarvis/Key alerts.md` in the vault, and asks in a dialog **"Want help updating it?"**. Choosing *Help me fix it* opens the provider's key page (or billing page) in your browser and a Terminal window already at the hidden `jarvis keys set <provider>` prompt; once you paste the key it re-checks it. Each problem alerts at most once every 12 hours, and saving a new key resets that.
+
 ### Shared client library
 
 Any Python pantheon can `pip install -e ~/playground/jarvis` (no dependencies) and:

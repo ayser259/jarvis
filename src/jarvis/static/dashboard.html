@@ -27,7 +27,7 @@
   .name { font-weight: 600; font-size: 15px; text-transform: capitalize; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 6px; }
   .dot.ok { background: var(--ok); } .dot.bad { background: var(--bad); } .dot.warn { background: var(--warn); }
-  .pill { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+  .pill { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 2px 8px; }
   pre { margin: 0; font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; max-height: 160px; overflow: auto; color: var(--muted); }
   button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: transparent; color: var(--accent); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
   button:hover { border-color: var(--accent); }
@@ -53,6 +53,9 @@
 
   <h2>Stone apps</h2>
   <div class="grid" id="stones"></div>
+
+  <h2>Provider keys</h2>
+  <div class="grid" id="keys"></div>
 
   <h2>LLM gateway · last 7 days</h2>
   <div id="providers" class="muted" style="margin-bottom:10px"></div>
@@ -106,6 +109,36 @@ function stoneCard(s) {
   </div>`;
 }
 
+async function fixKey(provider, btn) {
+  btn.disabled = true;
+  try {
+    const r = await fetch(`/api/keys/${provider}/fix`, { method: "POST", headers: { "X-Jarvis": "1" } });
+    const j = await r.json();
+    toast(j.opened ? "Opened the key page and a Terminal window" : `Key page: ${j.page}`);
+  } catch (e) { toast("Couldn't open the fix flow"); }
+  btn.disabled = false;
+}
+
+async function checkKeys(btn) {
+  btn.disabled = true; btn.textContent = "Checking…";
+  try { await fetch("/api/keys/check", { method: "POST", headers: { "X-Jarvis": "1" } }); } catch (e) {}
+  btn.disabled = false; btn.textContent = "Check now"; load();
+}
+
+function keyCard(p, k) {
+  const dot = { ok: "ok", bad: "bad", warn: "warn", missing: "bad" }[k.state] || "";
+  const h = k.health || {};
+  const label = { ok: "Working", bad: "Failing", warn: "Expiring soon", missing: "No key", unused: "Not set up", unchecked: "Not checked yet" }[k.state];
+  const exp = k.expires ? `expires ${k.expires} (${k.days_left} days)` : "no expiry date set";
+  const showFix = ["bad", "warn", "missing"].includes(k.state);
+  return `<div class="card" style="min-height:0">
+    <div class="row"><span class="name"><span class="dot ${dot}"></span>${esc({openai: "OpenAI"}[p] || p)}</span>
+      <span>${showFix ? `<button data-fix="${esc(p)}">Fix</button>` : k.state === "unused" ? `<button data-fix="${esc(p)}">Add key</button>` : ""}</span></div>
+    <div class="muted">${esc(label)} · ${esc(exp)}${h.checked ? ` · checked ${when(h.checked)}` : ""}</div>
+    ${k.state === "bad" || k.state === "warn" || k.state === "missing" ? `<div style="color:var(--${k.state === "warn" ? "warn" : "bad"})">${esc(h.message || "Add a key with: jarvis keys set " + p)}</div>` : ""}
+  </div>`;
+}
+
 async function load(fresh) {
   const [st, ov] = await Promise.all([
     fetch(`/api/status${fresh ? "?fresh=1" : ""}`).then(r => r.json()),
@@ -115,9 +148,12 @@ async function load(fresh) {
   $("stones").innerHTML = st.filter(s => s.kind === "stone").map(stoneCard).join("");
   document.querySelectorAll("[data-launch]").forEach(b => b.onclick = () => launch(b.dataset.launch, b));
   $("checked").textContent = `Checked ${new Date().toLocaleTimeString()}`;
-  const keys = Object.entries(ov.providers).map(([p, has]) => `<span class="pill"><span class="dot ${has ? "ok" : ""}"></span>${p}</span>`).join(" ");
+  $("keys").innerHTML = Object.entries(ov.keys).map(([p, k]) => keyCard(p, k)).join("") +
+    `<div class="card" style="min-height:0;justify-content:center"><button id="checkKeys">Check now</button></div>`;
+  document.querySelectorAll("[data-fix]").forEach(b => b.onclick = () => fixKey(b.dataset.fix, b));
+  $("checkKeys").onclick = (e) => checkKeys(e.target);
   const aliases = Object.entries(ov.aliases).map(([a, m]) => `${a} → ${m}`).join(" · ");
-  $("providers").innerHTML = `${keys} &nbsp; ${esc(aliases)}`;
+  $("providers").innerHTML = `Models: ${esc(aliases)}`;
   const rows = ov.usage.map(u => `<tr><td>${esc(u.pantheon)}</td><td>${esc(u.model)}</td><td class="num">${u.calls}</td>
     <td class="num">${u.input_tokens.toLocaleString()}</td><td class="num">${u.output_tokens.toLocaleString()}</td>
     <td class="num">${u.errors}</td><td>${when(u.last)}</td></tr>`).join("");

@@ -12,6 +12,7 @@ response back, and logs token usage per pantheon.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 
@@ -20,7 +21,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
-from . import config, keystore, tokens, usage
+from . import config, keyhealth, keystore, tokens, usage
 from .client import ANTHROPIC_VERSION, OPENAI_URLS
 
 ANTHROPIC_BASE = "https://api.anthropic.com/v1"
@@ -109,8 +110,8 @@ async def _forward(request: Request, api: str, upstream_path: str | None = None)
 
     try:
         key = keystore.get(provider)
-    except keystore.KeyMissing as e:
-        return _error(api, 503, str(e))
+    except keystore.KeyMissing:
+        return _error(api, 503, await asyncio.to_thread(keyhealth.on_failure, provider, "missing"))
 
     if api == "anthropic":
         if provider != "anthropic":
@@ -141,6 +142,18 @@ async def _forward(request: Request, api: str, upstream_path: str | None = None)
             return  # count_tokens etc. aren't model calls
         usage.record(pantheon, provider, model, sniff.input, sniff.output, upstream.status_code,
                      int((time.monotonic() - start) * 1000))
+
+    if upstream.status_code >= 400:
+        raw = await upstream.aread()
+        await upstream.aclose()
+        log()
+        kind = keyhealth.classify(upstream.status_code, raw.decode(errors="replace"))
+        if kind:
+            msg = await asyncio.to_thread(keyhealth.on_failure, provider, kind)
+            return _error(api, upstream.status_code, msg)
+        return Response(raw, status_code=upstream.status_code,
+                        headers={"content-type": upstream.headers.get("content-type", "application/json")})
+    await asyncio.to_thread(keyhealth.on_success, provider)
 
     out_headers = {"content-type": upstream.headers.get("content-type", "application/json"),
                    "x-jarvis-model": model, "x-jarvis-pantheon": pantheon}
